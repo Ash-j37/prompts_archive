@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "lovelace.bedroom_pixel",
+  "data": {
+    "config": {
+      "title": "Bedroom Pixel",
+      "views": [
+        {
+          "title": "Home",
+          "path": "home",
+          "panel": true,
+          "cards": [
+            {
+              "type": "custom:bedroom-pixel-card"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

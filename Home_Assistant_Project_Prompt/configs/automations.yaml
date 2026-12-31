@@ -1,0 +1,1439 @@
+- id: play_spotify_voice
+  alias: Play Spotify via Voice
+  description: Immediately replies and triggers Play Spotify Async in the background
+    so Assist never blocks.
+  triggers:
+  - platform: conversation
+    command:
+    - play [some] music [on spotify]
+    - play spotify
+    - start [some] music [on spotify]
+    - put on [some] music [on spotify]
+  conditions: []
+  actions:
+  - action: script.turn_on
+    target:
+      entity_id: script.play_spotify_async
+  - set_conversation_response: Playing music on Spotify.
+  mode: single
+- id: cancel_echo_timer_voice
+  alias: Cancel Living Room Echo Timer by Voice
+  description: Cancels the first, second, third, or all active timers on Living Room
+    Echo via Assist.
+  triggers:
+  - platform: conversation
+    id: all
+    command:
+    - cancel all [the] timers
+    - stop all [the] timers
+    - clear all [the] timers
+  - platform: conversation
+    id: first
+    command:
+    - cancel [the] timer
+    - stop [the] timer
+    - delete [the] timer
+    - cancel [the] first timer
+    - cancel timer one
+    - cancel timer 1
+  - platform: conversation
+    id: second
+    command:
+    - cancel [the] second timer
+    - stop [the] second timer
+    - cancel timer two
+    - cancel timer 2
+  - platform: conversation
+    id: third
+    command:
+    - cancel [the] third timer
+    - stop [the] third timer
+    - cancel timer three
+    - cancel timer 3
+  conditions: []
+  actions:
+  - action: timer_list.get_timers
+    target:
+      entity_id: timer_list.living_room_echo_timers
+    data:
+      status:
+      - active
+      - paused
+      - finished
+    response_variable: timers_resp
+  - variables:
+      timer_items: '{{ timers_resp.get(''timer_list.living_room_echo_timers'', {}).get(''items'',
+        timers_resp.get(''timer_list.living_room_echo_timers'', {}).get(''timers'',
+        [])) }}'
+      which: '{{ trigger.id }}'
+      idx: '{% if trigger.id == ''second'' %}1{% elif trigger.id == ''third'' %}2{%
+        else %}0{% endif %}'
+  - choose:
+    - conditions: '{{ timer_items | count == 0 }}'
+      sequence:
+      - set_conversation_response: There are no active timers to cancel.
+    - conditions: '{{ which == ''all'' }}'
+      sequence:
+      - repeat:
+          for_each: '{{ timer_items }}'
+          sequence:
+          - action: timer_list.cancel_timer
+            target:
+              entity_id: timer_list.living_room_echo_timers
+            data:
+              timer_id: '{{ repeat.item.get(''timer_id'') or repeat.item.get(''id'')
+                }}'
+      - set_conversation_response: Canceled all timers.
+    - conditions: '{{ (timer_items | count) <= (idx | int) }}'
+      sequence:
+      - set_conversation_response: There is no {{ which }} timer running.
+    default:
+    - action: timer_list.cancel_timer
+      target:
+        entity_id: timer_list.living_room_echo_timers
+      data:
+        timer_id: '{{ timer_items[idx | int].get(''timer_id'') or timer_items[idx
+          | int].get(''id'') }}'
+    - set_conversation_response: '{% if which == ''first'' %}Timer canceled.{% else
+        %}Canceled the {{ which }} timer.{% endif %}'
+  mode: single
+- id: return_dashboard_after_last_timer
+  alias: Return to Dashboard After Last Timer
+  description: Returns Living Room Echo to the dashboard view when the last active
+    timer is canceled or finishes.
+  triggers:
+  - platform: numeric_state
+    entity_id: timer_list.living_room_echo_timers
+    below: 1
+  conditions: []
+  actions:
+  - delay: 00:00:01
+  - condition: numeric_state
+    entity_id: timer_list.living_room_echo_timers
+    below: 1
+  - action: button.press
+    target:
+      entity_id: button.living_room_echo_go_to_dashboard
+  mode: single
+- id: start_echo_timer_natural_voice
+  alias: Start Living Room Echo Timer (Natural Phrases)
+  description: Handles natural-language timer phrasings not matched by built-in HassStartTimer
+    (a minute, an hour, an hour and a half, quarter/half hour, mins abbreviation,
+    etc.).
+  triggers:
+  - platform: conversation
+    id: d_1s
+    command:
+    - (set|start) [a|an|the|my] timer for a second
+    - (set|start) [a|an|the|my] timer for a sec
+  - platform: conversation
+    id: d_30s
+    command:
+    - (set|start) [a|an|the|my] timer for half a minute
+    - (set|start) [a|an|the|my] timer for [a] half minute
+    - (set|start) [a|an|the|my] timer for half a min
+  - platform: conversation
+    id: d_1m
+    command:
+    - (set|start) [a|an|the|my] timer for a minute
+    - (set|start) [a|an|the|my] timer for a min
+    - (set|start) [a|an|the|my] timer for 1 min
+    - (set|start) [a|an|the|my] timer for one min
+  - platform: conversation
+    id: d_90s
+    command:
+    - (set|start) [a|an|the|my] timer for a minute and a half
+    - (set|start) [a|an|the|my] timer for a min and a half
+  - platform: conversation
+    id: d_2m
+    command:
+    - (set|start) [a|an|the|my] timer for a couple [of] minutes
+    - (set|start) [a|an|the|my] timer for a couple [of] mins
+  - platform: conversation
+    id: d_15m
+    command:
+    - (set|start) [a|an|the|my] timer for [a] quarter [of] an hour
+    - (set|start) [a|an|the|my] timer for [a] quarter hour
+  - platform: conversation
+    id: d_30m
+    command:
+    - (set|start) [a|an|the|my] timer for a half hour
+    - (set|start) [a|an|the|my] timer for a half an hour
+  - platform: conversation
+    id: d_45m
+    command:
+    - (set|start) [a|an|the|my] timer for three quarters [of] an hour
+  - platform: conversation
+    id: d_1h
+    command:
+    - (set|start) [a|an|the|my] timer for an hour
+    - (set|start) [a|an|the|my] timer for a hour
+    - (set|start) [a|an|the|my] timer for an hr
+    - (set|start) [a|an|the|my] timer for 1 hr
+  - platform: conversation
+    id: d_90m
+    command:
+    - (set|start) [a|an|the|my] timer for an hour and a half
+    - (set|start) [a|an|the|my] timer for a hour and a half
+    - (set|start) [a|an|the|my] timer for an hour and half
+  - platform: conversation
+    id: d_2h
+    command:
+    - (set|start) [a|an|the|my] timer for a couple [of] hours
+  - platform: conversation
+    id: d_mins
+    command:
+    - (set|start) [a|an|the|my] timer for {mins} min
+    - (set|start) [a|an|the|my] timer for {mins} mins
+  - platform: conversation
+    id: d_secs
+    command:
+    - (set|start) [a|an|the|my] timer for {secs} sec
+    - (set|start) [a|an|the|my] timer for {secs} secs
+  - platform: conversation
+    id: d_hrs
+    command:
+    - (set|start) [a|an|the|my] timer for {hrs} hr
+    - (set|start) [a|an|the|my] timer for {hrs} hrs
+  conditions: []
+  actions:
+  - variables:
+      dur_seconds: '{% macro p(v) %}{% set s = (v | string | lower | replace(''-'',
+        '' '') | trim) %}{% set o = {''zero'':0,''a'':1,''an'':1,''one'':1,''two'':2,''three'':3,''four'':4,''five'':5,''six'':6,''seven'':7,''eight'':8,''nine'':9,''ten'':10,''eleven'':11,''twelve'':12,''thirteen'':13,''fourteen'':14,''fifteen'':15,''sixteen'':16,''seventeen'':17,''eighteen'':18,''nineteen'':19}
+        %}{% set t = {''twenty'':20,''thirty'':30,''forty'':40,''fifty'':50,''sixty'':60,''seventy'':70,''eighty'':80,''ninety'':90}
+        %}{% if s.isdigit() %}{{ s | int }}{% elif s in o %}{{ o[s] }}{% elif s in
+        t %}{{ t[s] }}{% else %}{% set sp = s.split() %}{% if sp | count == 2 and
+        sp[0] in t and sp[1] in o %}{{ t[sp[0]] + o[sp[1]] }}{% else %}0{% endif %}{%
+        endif %}{% endmacro %}{% if trigger.id == ''d_1s'' %}1{% elif trigger.id ==
+        ''d_30s'' %}30{% elif trigger.id == ''d_1m'' %}60{% elif trigger.id == ''d_90s''
+        %}90{% elif trigger.id == ''d_2m'' %}120{% elif trigger.id == ''d_15m'' %}900{%
+        elif trigger.id == ''d_30m'' %}1800{% elif trigger.id == ''d_45m'' %}2700{%
+        elif trigger.id == ''d_1h'' %}3600{% elif trigger.id == ''d_90m'' %}5400{%
+        elif trigger.id == ''d_2h'' %}7200{% elif trigger.id == ''d_mins'' %}{{ (p(trigger.slots.get(''mins'',
+        0)) | int(0)) * 60 }}{% elif trigger.id == ''d_secs'' %}{{ (p(trigger.slots.get(''secs'',
+        0)) | int(0)) }}{% elif trigger.id == ''d_hrs'' %}{{ (p(trigger.slots.get(''hrs'',
+        0)) | int(0)) * 3600 }}{% else %}0{% endif %}'
+      label: '{% if trigger.id == ''d_1s'' %}1 second{% elif trigger.id == ''d_30s''
+        %}30 seconds{% elif trigger.id == ''d_1m'' %}1 minute{% elif trigger.id ==
+        ''d_90s'' %}1 minute 30 seconds{% elif trigger.id == ''d_2m'' %}2 minutes{%
+        elif trigger.id == ''d_15m'' %}15 minutes{% elif trigger.id == ''d_30m'' %}30
+        minutes{% elif trigger.id == ''d_45m'' %}45 minutes{% elif trigger.id == ''d_1h''
+        %}1 hour{% elif trigger.id == ''d_90m'' %}1 hour 30 minutes{% elif trigger.id
+        == ''d_2h'' %}2 hours{% elif trigger.id == ''d_mins'' %}{{ trigger.slots.mins
+        }} minutes{% elif trigger.id == ''d_secs'' %}{{ trigger.slots.secs }} seconds{%
+        elif trigger.id == ''d_hrs'' %}{{ trigger.slots.hrs }} hours{% else %}timer{%
+        endif %}'
+  - choose:
+    - conditions: '{{ dur_seconds | int > 0 }}'
+      sequence:
+      - action: timer_list.create_timer
+        target:
+          entity_id: timer_list.living_room_echo_timers
+        data:
+          duration: '{{ dur_seconds | int }}'
+      - set_conversation_response: Timer started for {{ label }}.
+    default:
+    - set_conversation_response: Sorry, I could not understand that timer duration.
+  mode: parallel
+- id: pause_resume_echo_timer_voice
+  alias: Pause and Resume Living Room Echo Timer by Voice
+  description: Pauses or resumes the first, second, third, or all timers on Living
+    Room Echo via Assist.
+  triggers:
+  - platform: conversation
+    id: pause_all
+    command:
+    - pause all [the] timers
+  - platform: conversation
+    id: pause_first
+    command:
+    - pause [the] timer
+    - pause [the] first timer
+    - pause timer one
+    - pause timer 1
+  - platform: conversation
+    id: pause_second
+    command:
+    - pause [the] second timer
+    - pause timer two
+    - pause timer 2
+  - platform: conversation
+    id: pause_third
+    command:
+    - pause [the] third timer
+    - pause timer three
+    - pause timer 3
+  - platform: conversation
+    id: resume_all
+    command:
+    - resume all [the] timers
+    - unpause all [the] timers
+  - platform: conversation
+    id: resume_first
+    command:
+    - (resume|unpause|continue) [the] timer
+    - (resume|unpause|continue) [the] first timer
+    - (resume|unpause|continue) timer one
+    - (resume|unpause|continue) timer 1
+  - platform: conversation
+    id: resume_second
+    command:
+    - (resume|unpause|continue) [the] second timer
+    - (resume|unpause|continue) timer two
+    - (resume|unpause|continue) timer 2
+  - platform: conversation
+    id: resume_third
+    command:
+    - (resume|unpause|continue) [the] third timer
+    - (resume|unpause|continue) timer three
+    - (resume|unpause|continue) timer 3
+  conditions: []
+  actions:
+  - variables:
+      is_pause: '{{ trigger.id.startswith(''pause'') }}'
+      is_all: '{{ trigger.id.endswith(''all'') }}'
+      which: '{{ ''second'' if ''second'' in trigger.id else (''third'' if ''third''
+        in trigger.id else ''first'') }}'
+      idx: '{% if ''second'' in trigger.id %}1{% elif ''third'' in trigger.id %}2{%
+        else %}0{% endif %}'
+      query_status: '{{ [''active''] if trigger.id.startswith(''pause'') else [''paused'']
+        }}'
+      svc: '{{ ''timer_list.pause_timer'' if trigger.id.startswith(''pause'') else
+        ''timer_list.unpause_timer'' }}'
+  - action: timer_list.get_timers
+    target:
+      entity_id: timer_list.living_room_echo_timers
+    data:
+      status: '{{ query_status }}'
+    response_variable: timers_resp
+  - variables:
+      timer_items: '{{ timers_resp.get(''timer_list.living_room_echo_timers'', {}).get(''timers'',
+        timers_resp.get(''timer_list.living_room_echo_timers'', {}).get(''items'',
+        [])) }}'
+  - choose:
+    - conditions: '{{ timer_items | count == 0 }}'
+      sequence:
+      - set_conversation_response: '{% if is_pause %}There are no active timers to
+          pause.{% else %}There are no paused timers to resume.{% endif %}'
+    - conditions: '{{ is_all }}'
+      sequence:
+      - repeat:
+          for_each: '{{ timer_items }}'
+          sequence:
+          - action: '{{ svc }}'
+            target:
+              entity_id: timer_list.living_room_echo_timers
+            data:
+              timer_id: '{{ repeat.item.get(''timer_id'') or repeat.item.get(''id'')
+                }}'
+      - set_conversation_response: '{% if is_pause %}Paused all timers.{% else %}Resumed
+          all timers.{% endif %}'
+    - conditions: '{{ (timer_items | count) <= (idx | int) }}'
+      sequence:
+      - set_conversation_response: There is no {{ which }} timer to {% if is_pause
+          %}pause{% else %}resume{% endif %}.
+    default:
+    - action: '{{ svc }}'
+      target:
+        entity_id: timer_list.living_room_echo_timers
+      data:
+        timer_id: '{{ timer_items[idx | int].get(''timer_id'') or timer_items[idx
+          | int].get(''id'') }}'
+    - set_conversation_response: '{% if is_pause %}{% if which == ''first'' %}Timer
+        paused.{% else %}Paused the {{ which }} timer.{% endif %}{% else %}{% if which
+        == ''first'' %}Timer resumed.{% else %}Resumed the {{ which }} timer.{% endif
+        %}{% endif %}'
+  mode: single
+- id: pomodoro_timer_voice
+  alias: Pomodoro Timer by Voice
+  description: Starts classic (25/5) or custom two-interval Pomodoro focus/break timers
+    for a custom number of rounds and cancels them by voice.
+  triggers:
+  - platform: conversation
+    id: custom_pomo_rounds
+    command:
+    - (start|set) [a] pomodoro for {work} [min|mins|minute|minutes] and {brk} [min|mins|minute|minutes]
+      for {rounds} (round|rounds|cycle|cycles)
+    - (start|set) [a] {work} [and|by] {brk} pomodoro [timer] for {rounds} (round|rounds|cycle|cycles)
+    - (start|set) [a] pomodoro with {work} [min|mins|minute|minutes] focus and {brk}
+      [min|mins|minute|minutes] break for {rounds} (round|rounds|cycle|cycles)
+    - (start|set) [a] {work} [min|mins|minute|minutes] focus and {brk} [min|mins|minute|minutes]
+      break [timer] for {rounds} (round|rounds|cycle|cycles)
+  - platform: conversation
+    id: default_pomo_rounds
+    command:
+    - (start|set) [a] pomodoro [timer] for {rounds} (round|rounds|cycle|cycles)
+    - (start|set) {rounds} pomodoro (round|rounds|cycle|cycles)
+  - platform: conversation
+    id: default_pomo
+    command:
+    - (start|set) [a] pomodoro [timer]
+    - (start|set) [a] focus [and break] timer
+  - platform: conversation
+    id: custom_pomo
+    command:
+    - (start|set) [a] pomodoro for {work} [min|mins|minute|minutes] and {brk} [min|mins|minute|minutes]
+    - (start|set) [a] {work} [and|by] {brk} pomodoro [timer]
+    - (start|set) [a] pomodoro with {work} [min|mins|minute|minutes] focus and {brk}
+      [min|mins|minute|minutes] break
+    - (start|set) [a] {work} [min|mins|minute|minutes] focus and {brk} [min|mins|minute|minutes]
+      break [timer]
+  - platform: conversation
+    id: cancel_pomo
+    command:
+    - (stop|cancel|end) [the] pomodoro [timer]
+  conditions: []
+  actions:
+  - choose:
+    - conditions: '{{ trigger.id == ''cancel_pomo'' }}'
+      sequence:
+      - action: script.turn_off
+        target:
+          entity_id: script.pomodoro_cycle
+      - action: timer_list.get_timers
+        target:
+          entity_id: timer_list.living_room_echo_timers
+        data:
+          status:
+          - active
+          - paused
+          - finished
+        response_variable: timers_resp
+      - variables:
+          pomo_items: '{{ timers_resp.get(''timer_list.living_room_echo_timers'',
+            {}).get(''timers'', []) | selectattr(''name'', ''search'', ''^(Focus|Break)'')
+            | list }}'
+      - repeat:
+          for_each: '{{ pomo_items }}'
+          sequence:
+          - action: timer_list.cancel_timer
+            target:
+              entity_id: timer_list.living_room_echo_timers
+            data:
+              timer_id: '{{ repeat.item.get(''timer_id'') or repeat.item.get(''id'')
+                }}'
+      - set_conversation_response: Pomodoro canceled.
+    - conditions: '{{ trigger.id == ''custom_pomo_rounds'' }}'
+      sequence:
+      - variables:
+          w: '{% set _s = (trigger.slots.work | string | lower | replace(''-'', ''
+            '') | trim) %}{% set _ones = {''zero'':0,''a'':1,''an'':1,''one'':1,''two'':2,''three'':3,''four'':4,''five'':5,''six'':6,''seven'':7,''eight'':8,''nine'':9,''ten'':10,''eleven'':11,''twelve'':12,''thirteen'':13,''fourteen'':14,''fifteen'':15,''sixteen'':16,''seventeen'':17,''eighteen'':18,''nineteen'':19}
+            %}{% set _tens = {''twenty'':20,''thirty'':30,''forty'':40,''fifty'':50,''sixty'':60,''seventy'':70,''eighty'':80,''ninety'':90}
+            %}{% if _s.isdigit() %}{{ _s | int }}{% elif _s in _ones %}{{ _ones[_s]
+            }}{% elif _s in _tens %}{{ _tens[_s] }}{% else %}{% set _parts = _s.split()
+            %}{% if _parts | count == 2 and _parts[0] in _tens and _parts[1] in _ones
+            %}{{ _tens[_parts[0]] + _ones[_parts[1]] }}{% else %}{{ 25 }}{% endif
+            %}{% endif %}'
+          b: '{% set _s = (trigger.slots.brk | string | lower | replace(''-'', ''
+            '') | trim) %}{% set _ones = {''zero'':0,''a'':1,''an'':1,''one'':1,''two'':2,''three'':3,''four'':4,''five'':5,''six'':6,''seven'':7,''eight'':8,''nine'':9,''ten'':10,''eleven'':11,''twelve'':12,''thirteen'':13,''fourteen'':14,''fifteen'':15,''sixteen'':16,''seventeen'':17,''eighteen'':18,''nineteen'':19}
+            %}{% set _tens = {''twenty'':20,''thirty'':30,''forty'':40,''fifty'':50,''sixty'':60,''seventy'':70,''eighty'':80,''ninety'':90}
+            %}{% if _s.isdigit() %}{{ _s | int }}{% elif _s in _ones %}{{ _ones[_s]
+            }}{% elif _s in _tens %}{{ _tens[_s] }}{% else %}{% set _parts = _s.split()
+            %}{% if _parts | count == 2 and _parts[0] in _tens and _parts[1] in _ones
+            %}{{ _tens[_parts[0]] + _ones[_parts[1]] }}{% else %}{{ 5 }}{% endif %}{%
+            endif %}'
+          r: '{% set _s = (trigger.slots.rounds | string | lower | replace(''-'',
+            '' '') | trim) %}{% set _ones = {''zero'':0,''a'':1,''an'':1,''one'':1,''two'':2,''three'':3,''four'':4,''five'':5,''six'':6,''seven'':7,''eight'':8,''nine'':9,''ten'':10,''eleven'':11,''twelve'':12,''thirteen'':13,''fourteen'':14,''fifteen'':15,''sixteen'':16,''seventeen'':17,''eighteen'':18,''nineteen'':19}
+            %}{% set _tens = {''twenty'':20,''thirty'':30,''forty'':40,''fifty'':50,''sixty'':60,''seventy'':70,''eighty'':80,''ninety'':90}
+            %}{% if _s.isdigit() %}{{ _s | int }}{% elif _s in _ones %}{{ _ones[_s]
+            }}{% elif _s in _tens %}{{ _tens[_s] }}{% else %}{% set _parts = _s.split()
+            %}{% if _parts | count == 2 and _parts[0] in _tens and _parts[1] in _ones
+            %}{{ _tens[_parts[0]] + _ones[_parts[1]] }}{% else %}{{ 1 }}{% endif %}{%
+            endif %}'
+      - action: script.turn_on
+        target:
+          entity_id: script.pomodoro_cycle
+        data:
+          variables:
+            focus_minutes: '{{ w }}'
+            break_minutes: '{{ b }}'
+            rounds: '{{ r }}'
+      - set_conversation_response: 'Starting {{ r }} Pomodoro rounds: {{ w }} minutes
+          focus and {{ b }} minutes break.'
+    - conditions: '{{ trigger.id == ''default_pomo_rounds'' }}'
+      sequence:
+      - variables:
+          r: '{% set _s = (trigger.slots.rounds | string | lower | replace(''-'',
+            '' '') | trim) %}{% set _ones = {''zero'':0,''a'':1,''an'':1,''one'':1,''two'':2,''three'':3,''four'':4,''five'':5,''six'':6,''seven'':7,''eight'':8,''nine'':9,''ten'':10,''eleven'':11,''twelve'':12,''thirteen'':13,''fourteen'':14,''fifteen'':15,''sixteen'':16,''seventeen'':17,''eighteen'':18,''nineteen'':19}
+            %}{% set _tens = {''twenty'':20,''thirty'':30,''forty'':40,''fifty'':50,''sixty'':60,''seventy'':70,''eighty'':80,''ninety'':90}
+            %}{% if _s.isdigit() %}{{ _s | int }}{% elif _s in _ones %}{{ _ones[_s]
+            }}{% elif _s in _tens %}{{ _tens[_s] }}{% else %}{% set _parts = _s.split()
+            %}{% if _parts | count == 2 and _parts[0] in _tens and _parts[1] in _ones
+            %}{{ _tens[_parts[0]] + _ones[_parts[1]] }}{% else %}{{ 1 }}{% endif %}{%
+            endif %}'
+      - action: script.turn_on
+        target:
+          entity_id: script.pomodoro_cycle
+        data:
+          variables:
+            focus_minutes: 25
+            break_minutes: 5
+            rounds: '{{ r }}'
+      - set_conversation_response: 'Starting {{ r }} Pomodoro rounds: 25 minutes focus
+          and 5 minutes break.'
+    - conditions: '{{ trigger.id == ''custom_pomo'' }}'
+      sequence:
+      - variables:
+          w: '{% set _s = (trigger.slots.work | string | lower | replace(''-'', ''
+            '') | trim) %}{% set _ones = {''zero'':0,''a'':1,''an'':1,''one'':1,''two'':2,''three'':3,''four'':4,''five'':5,''six'':6,''seven'':7,''eight'':8,''nine'':9,''ten'':10,''eleven'':11,''twelve'':12,''thirteen'':13,''fourteen'':14,''fifteen'':15,''sixteen'':16,''seventeen'':17,''eighteen'':18,''nineteen'':19}
+            %}{% set _tens = {''twenty'':20,''thirty'':30,''forty'':40,''fifty'':50,''sixty'':60,''seventy'':70,''eighty'':80,''ninety'':90}
+            %}{% if _s.isdigit() %}{{ _s | int }}{% elif _s in _ones %}{{ _ones[_s]
+            }}{% elif _s in _tens %}{{ _tens[_s] }}{% else %}{% set _parts = _s.split()
+            %}{% if _parts | count == 2 and _parts[0] in _tens and _parts[1] in _ones
+            %}{{ _tens[_parts[0]] + _ones[_parts[1]] }}{% else %}{{ 25 }}{% endif
+            %}{% endif %}'
+          b: '{% set _s = (trigger.slots.brk | string | lower | replace(''-'', ''
+            '') | trim) %}{% set _ones = {''zero'':0,''a'':1,''an'':1,''one'':1,''two'':2,''three'':3,''four'':4,''five'':5,''six'':6,''seven'':7,''eight'':8,''nine'':9,''ten'':10,''eleven'':11,''twelve'':12,''thirteen'':13,''fourteen'':14,''fifteen'':15,''sixteen'':16,''seventeen'':17,''eighteen'':18,''nineteen'':19}
+            %}{% set _tens = {''twenty'':20,''thirty'':30,''forty'':40,''fifty'':50,''sixty'':60,''seventy'':70,''eighty'':80,''ninety'':90}
+            %}{% if _s.isdigit() %}{{ _s | int }}{% elif _s in _ones %}{{ _ones[_s]
+            }}{% elif _s in _tens %}{{ _tens[_s] }}{% else %}{% set _parts = _s.split()
+            %}{% if _parts | count == 2 and _parts[0] in _tens and _parts[1] in _ones
+            %}{{ _tens[_parts[0]] + _ones[_parts[1]] }}{% else %}{{ 5 }}{% endif %}{%
+            endif %}'
+      - action: script.turn_on
+        target:
+          entity_id: script.pomodoro_cycle
+        data:
+          variables:
+            focus_minutes: '{{ w }}'
+            break_minutes: '{{ b }}'
+            rounds: 1
+      - set_conversation_response: Starting a {{ w }} minute focus timer followed
+          by a {{ b }} minute break.
+    default:
+    - action: script.turn_on
+      target:
+        entity_id: script.pomodoro_cycle
+      data:
+        variables:
+          focus_minutes: 25
+          break_minutes: 5
+          rounds: 1
+    - set_conversation_response: Starting a 25 minute focus timer followed by a 5
+        minute break.
+  mode: single
+- id: stop_everything_echo_voice
+  alias: Stop Everything on Living Room Echo
+  description: Saying Stop cancels all timers, stops any Pomodoro cycle, stops playback,
+    silences alarms, and returns to the dashboard.
+  triggers:
+  - platform: conversation
+    command:
+    - stop
+    - stop everything
+    - stop all
+    - be quiet
+    - shut up
+  conditions: []
+  actions:
+  - action: script.turn_off
+    target:
+      entity_id: script.pomodoro_cycle
+    continue_on_error: true
+  - action: timer_list.get_timers
+    target:
+      entity_id: timer_list.living_room_echo_timers
+    data:
+      status:
+      - active
+      - paused
+      - finished
+    response_variable: timers_resp
+    continue_on_error: true
+  - variables:
+      all_timers: '{{ timers_resp.get(''timer_list.living_room_echo_timers'', {}).get(''timers'',
+        []) if timers_resp is defined else [] }}'
+  - repeat:
+      for_each: '{{ all_timers }}'
+      sequence:
+      - action: timer_list.cancel_timer
+        target:
+          entity_id: timer_list.living_room_echo_timers
+        data:
+          timer_id: '{{ repeat.item.get(''timer_id'') or repeat.item.get(''id'') }}'
+        continue_on_error: true
+  - action: media_player.media_stop
+    target:
+      entity_id: media_player.living_room_echo
+    continue_on_error: true
+  - action: button.press
+    target:
+      entity_id: button.living_room_echo_stop_alarm
+    continue_on_error: true
+  - action: button.press
+    target:
+      entity_id: button.living_room_echo_go_to_dashboard
+    continue_on_error: true
+  - set_conversation_response: Stopped.
+  mode: single
+- id: play_spotify_query_voice
+  alias: Play Spotify Playlist or Song via Voice
+  description: Handles named playlist, album, artist, or genre requests on Spotify
+    asynchronously.
+  triggers:
+  - platform: conversation
+    command:
+    - play [the] {query} playlist [(on|or|from) spotify]
+    - play [the] playlist {query} [(on|or|from) spotify]
+    - play [some] {query} (on|or|from) spotify
+    - put on [the] {query} playlist [(on|or|from) spotify]
+    - put on [some] {query} (on|or|from) spotify
+    - start [the] {query} playlist [(on|or|from) spotify]
+  conditions: []
+  actions:
+  - action: script.turn_on
+    target:
+      entity_id: script.play_spotify_query_async
+    data:
+      variables:
+        query: '{{ trigger.slots.query }}'
+  - set_conversation_response: Playing {{ trigger.slots.query }} on Spotify.
+  mode: single
+- id: living_room_echo_theme_by_sun
+  alias: Living Room Echo Theme by Sun
+  description: Automatically switches Living Room Echo between Light mode at sunrise
+    and Dark mode at sunset.
+  triggers:
+  - platform: sun
+    event: sunset
+  - platform: sun
+    event: sunrise
+  - platform: homeassistant
+    event: start
+  conditions: []
+  actions:
+  - action: select.select_option
+    target:
+      entity_id: select.living_room_echo_theme
+    data:
+      option: '{{ ''Dark'' if is_state(''sun.sun'', ''below_horizon'') else ''Light''
+        }}'
+  mode: single
+- id: time_for_bed_routine
+  alias: Time for bed
+  description: 'Voice routine: turns off lights, turns on Bedroom Fan, activates dim
+    night clock on both Echo Show devices.'
+  triggers:
+  - trigger: conversation
+    command:
+    - time for bed
+    - it's time for bed
+    - goodnight
+    - good night
+    - bedtime
+  conditions: []
+  actions:
+  - if:
+    - condition: state
+      entity_id: input_boolean.living_room_music_mode
+      state: 'on'
+    then:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.living_room_music_mode
+    - delay:
+        milliseconds: 300
+  - action: light.turn_off
+    target:
+      entity_id: light.living_room_all_lights
+  - action: switch.turn_off
+    target:
+      entity_id: switch.living_room_dining_room_lights
+  - action: switch.turn_on
+    target:
+      entity_id: switch.bedroom_bedroom_fan
+  - action: switch.turn_on
+    target:
+      entity_id:
+      - switch.bedroom_echo_screensaver_brightness
+      - switch.living_room_echo_screensaver_brightness
+  - action: number.set_value
+    target:
+      entity_id:
+      - number.bedroom_echo_screensaver_brightness_level
+      - number.living_room_echo_screensaver_brightness_level
+    data:
+      value: 1
+  - action: switch.turn_on
+    target:
+      entity_id:
+      - switch.bedroom_echo_screensaver_active
+      - switch.living_room_echo_screensaver_active
+  - action: input_boolean.turn_on
+    target:
+      entity_id: input_boolean.bedtime_mode
+  - set_conversation_response: Goodnight. Turning off the lights, starting the bedroom
+      fan, and switching both screens to night clock.
+  mode: single
+- id: exit_bedtime_mode_routine
+  alias: Exit bedtime mode
+  description: Resets both Echo Show screens from night clock back to their default
+    dashboards on voice command, alarm, or sunrise.
+  triggers:
+  - id: voice
+    trigger: conversation
+    command:
+    - good morning
+    - morning
+    - wake up
+    - i'm awake
+    - i am awake
+    - i'm up
+    - i am up
+    - wake up mode
+    - exit bedtime mode
+    - turn off bedtime mode
+  - id: alarm_or_sun
+    trigger: state
+    entity_id: binary_sensor.bedroom_echo_alarm_ringing
+    to: 'on'
+  - id: alarm_or_sun
+    trigger: state
+    entity_id: binary_sensor.living_room_echo_alarm_ringing
+    to: 'on'
+  - id: alarm_or_sun
+    trigger: sun
+    event: sunrise
+  conditions:
+  - condition: or
+    conditions:
+    - condition: trigger
+      id: voice
+    - condition: state
+      entity_id: input_boolean.bedtime_mode
+      state: 'on'
+  actions:
+  - action: switch.turn_off
+    target:
+      entity_id:
+      - switch.bedroom_echo_screensaver_active
+      - switch.living_room_echo_screensaver_active
+  - action: switch.turn_off
+    target:
+      entity_id:
+      - switch.bedroom_echo_screensaver_brightness
+      - switch.living_room_echo_screensaver_brightness
+  - action: number.set_value
+    target:
+      entity_id:
+      - number.bedroom_echo_screensaver_brightness_level
+      - number.living_room_echo_screensaver_brightness_level
+    data:
+      value: 20
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.bedtime_mode
+  - if:
+    - condition: trigger
+      id: voice
+    then:
+    - set_conversation_response: Good morning. Restoring both displays now.
+  mode: single
+- id: turn_on_all_lights_by_voice
+  alias: Turn on all lights by voice
+  description: Turns on all Govee Living Room lights and Fairy Lights (excludes Echo
+    Show screen entities and smart plug).
+  triggers:
+  - trigger: conversation
+    command:
+    - turn on the lights
+    - turn the lights on
+    - turn on all the lights
+    - turn all the lights on
+    - turn on all lights
+    - turn all lights on
+    - lights on
+    - all lights on
+    - all the lights on
+    - switch on the lights
+    - switch the lights on
+    - switch on all the lights
+    - switch all the lights on
+    - switch on all lights
+    - put the lights on
+    - put on the lights
+    - put on all the lights
+    - turn on every light
+    - turn every light on
+    - turn on the house lights
+    - turn on all house lights
+    - house lights on
+    - brighten up the house
+    - let there be light
+  conditions: []
+  actions:
+  - action: light.turn_on
+    target:
+      entity_id: light.living_room_all_lights
+  - action: switch.turn_on
+    target:
+      entity_id: switch.living_room_dining_room_lights
+  - set_conversation_response: Turning on all the lights.
+  mode: single
+- id: turn_off_all_lights_by_voice
+  alias: Turn off all lights by voice
+  description: Turns off Music Mode, all Govee Living Room lights, and Fairy Lights
+    (excludes Echo Show screen entities and smart plug).
+  triggers:
+  - trigger: conversation
+    command:
+    - turn off the lights
+    - turn the lights off
+    - turn off all the lights
+    - turn all the lights off
+    - turn off all lights
+    - turn all lights off
+    - lights off
+    - all lights off
+    - all the lights off
+    - switch off the lights
+    - switch the lights off
+    - switch off all the lights
+    - switch all the lights off
+    - switch off all lights
+    - shut off the lights
+    - shut the lights off
+    - shut off all the lights
+    - shut off all lights
+    - put the lights out
+    - put out the lights
+    - lights out
+    - all lights out
+    - kill the lights
+    - kill all the lights
+    - turn off every light
+    - turn every light off
+    - turn off the house lights
+    - turn off all house lights
+    - house lights off
+    - blackout
+    - darken the house
+  conditions: []
+  actions:
+  - if:
+    - condition: state
+      entity_id: input_boolean.living_room_music_mode
+      state: 'on'
+    then:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.living_room_music_mode
+    - delay:
+        milliseconds: 300
+  - action: light.turn_off
+    target:
+      entity_id: light.living_room_all_lights
+  - action: switch.turn_off
+    target:
+      entity_id: switch.living_room_dining_room_lights
+  - set_conversation_response: Turning off all the lights.
+  mode: single
+- id: play_ambient_nature_by_voice
+  alias: Play Ambient Nature Sounds by Voice
+  description: Triggers category-matched ambient nature sounds on Bedroom Echo via
+    Assist voice commands.
+  triggers:
+  - trigger: conversation
+    id: thunder
+    command:
+    - play thunder sounds
+    - play thunder
+    - play thunderstorm sounds
+    - play a thunderstorm
+    - play thunderstorm
+    - play storm sounds
+    - play rain and thunder
+    - play thunder and rain
+    - play rolling thunder
+    - thunder sounds
+    - thunderstorm sounds
+  - trigger: conversation
+    id: rain
+    command:
+    - play rain sounds
+    - play rain
+    - play raining sounds
+    - play relaxing rain
+    - play heavy rain
+    - play light rain
+    - play rain on a tent
+    - play rainy day sounds
+    - play rain noise
+    - rain sounds
+  - trigger: conversation
+    id: fire
+    command:
+    - play fire sounds
+    - play fireplace sounds
+    - play fireplace
+    - play crackling fire
+    - play a crackling fire
+    - play campfire sounds
+    - play campfire
+    - play a campfire
+    - play cozy fire
+    - play burning fire
+    - play bonfire sounds
+    - play crackling fireplace
+    - fireplace sounds
+    - campfire sounds
+  - trigger: conversation
+    id: beach
+    command:
+    - play beach sounds
+    - play beach
+    - play ocean sounds
+    - play ocean waves
+    - play waves
+    - play sea sounds
+    - play waves on the beach
+    - play relaxing ocean waves
+    - play relaxing beach sounds
+    - play surf sounds
+    - play shoreline sounds
+    - ocean sounds
+    - beach sounds
+  - trigger: conversation
+    id: forest
+    command:
+    - play forest sounds
+    - play forest
+    - play rainforest sounds
+    - play rainforest
+    - play jungle sounds
+    - play woods sounds
+    - play woodland sounds
+    - play birds and forest
+    - play forest and birds
+    - play night woods sounds
+    - play crickets
+    - play crickets and owls
+    - forest sounds
+    - rainforest sounds
+  - trigger: conversation
+    id: water
+    command:
+    - play relaxing water sounds
+    - play water sounds
+    - play river sounds
+    - play river
+    - play stream sounds
+    - play waterfall sounds
+    - play waterfall
+    - play babbling brook
+    - play running water
+    - play flowing water
+    - play mountain stream
+    - play river rapids
+    - water sounds
+    - river sounds
+    - waterfall sounds
+  - trigger: conversation
+    id: night
+    command:
+    - play night sounds
+    - play nighttime sounds
+    - play nighttime nature sounds
+    - play night forest sounds
+    - play summer night sounds
+    - play crickets at night
+    - night sounds
+  - trigger: conversation
+    id: random
+    command:
+    - play ambient sounds
+    - play ambient noise
+    - play ambient nature sounds
+    - play nature sounds
+    - play relaxing sounds
+    - play relaxing nature sounds
+    - play relaxation sounds
+    - play background nature sounds
+    - play sleep sounds
+    - play soothing sounds
+    - play calming nature sounds
+    - ambient sounds
+    - nature sounds
+  actions:
+  - action: script.play_random_ambient_nature
+    data:
+      category: '{{ trigger.id }}'
+  mode: restart
+- id: play_meditation_by_voice
+  alias: Play Meditation by Voice
+  description: Starts guided breathing exercises and meditations with audio cues on
+    Bedroom Echo via voice.
+  triggers:
+  - trigger: conversation
+    id: box
+    command:
+    - start box breathing
+    - play box breathing
+    - box breathing
+    - box breathing exercise
+    - guide me through box breathing
+    - four four four four breathing
+    - square breathing
+    - play square breathing
+  - trigger: conversation
+    id: sleep
+    command:
+    - start sleep breathing
+    - play sleep breathing
+    - sleep breathing
+    - 4-7-8 breathing
+    - 4 7 8 breathing
+    - play 4-7-8 breathing
+    - start 4-7-8 breathing
+    - play sleep meditation
+    - start sleep meditation
+    - sleep meditation
+    - guided meditation for sleep
+    - help me fall asleep
+    - play fall asleep meditation
+    - play deep sleep meditation
+    - deep sleep meditation
+  - trigger: conversation
+    id: relax
+    command:
+    - deep relaxation breathing
+    - play deep relaxation breathing
+    - start deep relaxation
+    - play deep relaxation
+    - deep relaxation meditation
+    - play deep relaxation meditation
+    - help me relax with breathing
+    - start relaxing breathing
+    - play calming meditation
+    - relaxation meditation
+    - wind down routine
+    - start wind down routine
+    - start my wind down routine
+    - time to wind down
+    - wind down
+    - let's wind down
+    - help me wind down
+    - wind down meditation
+    - play wind down meditation
+    - evening wind down
+    - bedtime wind down
+  - trigger: conversation
+    id: body_scan
+    command:
+    - start body scan
+    - play body scan
+    - body scan meditation
+    - play body scan meditation
+    - start body scan meditation
+    - guide me through a body scan
+    - body scan
+    - quick body scan
+  - trigger: conversation
+    id: breathing
+    command:
+    - start breathing exercise
+    - play breathing exercise
+    - breathing exercise
+    - guided breathing
+    - play guided breathing
+    - start guided breathing
+    - resonant breathing
+    - play resonant breathing
+    - breathwork
+    - start breathwork
+    - guide my breathing
+    - breathing meditation
+  - trigger: conversation
+    id: anxiety
+    command:
+    - anxiety meditation
+    - play anxiety meditation
+    - help with anxiety
+    - calm my anxiety
+    - stress relief meditation
+    - play stress relief meditation
+    - breathing for anxiety
+    - ease anxiety
+  - trigger: conversation
+    id: focus
+    command:
+    - focus meditation
+    - play focus meditation
+    - start focus meditation
+    - mindfulness meditation
+    - play mindfulness meditation
+    - start mindfulness meditation
+    - mindful breathing
+    - play mindful breathing
+  - trigger: conversation
+    id: random
+    command:
+    - meditate
+    - let's meditate
+    - start meditation
+    - play meditation
+    - guided meditation
+    - play guided meditation
+    - start guided meditation
+    - time to meditate
+    - meditation session
+    - start a meditation
+  actions:
+  - action: script.play_random_meditation
+    data:
+      category: '{{ trigger.id }}'
+  mode: restart
+- id: volume_up_down_by_voice
+  alias: Volume Up and Down by Voice
+  description: Adjusts real hardware volume (number.*_echo_volume) up, down, mute,
+    unmute, or max on the speaking Echo or a named Echo.
+  triggers:
+  - trigger: conversation
+    id: up_10
+    command:
+    - turn the volume up
+    - turn up the volume
+    - volume up
+    - louder
+    - make it louder
+    - raise the volume
+    - increase the volume
+    - turn it up
+    - go louder
+    - sound up
+    - turn the sound up
+    - bump up the volume
+    - bump the volume up
+    - crank it up
+  - trigger: conversation
+    id: up_5
+    command:
+    - turn it up a little
+    - turn the volume up a little
+    - turn up the volume a little
+    - slightly louder
+    - a bit louder
+    - a little louder
+    - volume up a little
+    - volume up slightly
+    - turn it up slightly
+    - turn it up a bit
+  - trigger: conversation
+    id: up_20
+    command:
+    - turn it up a lot
+    - turn the volume up a lot
+    - much louder
+    - way louder
+    - turn it way up
+    - volume up a lot
+    - a lot louder
+  - trigger: conversation
+    id: down_10
+    command:
+    - turn the volume down
+    - turn down the volume
+    - volume down
+    - quieter
+    - softer
+    - make it quieter
+    - make it softer
+    - lower the volume
+    - decrease the volume
+    - turn it down
+    - go quieter
+    - sound down
+    - turn the sound down
+    - bring the volume down
+    - bring down the volume
+  - trigger: conversation
+    id: down_5
+    command:
+    - turn it down a little
+    - turn the volume down a little
+    - turn down the volume a little
+    - slightly quieter
+    - a bit quieter
+    - a little quieter
+    - a bit softer
+    - volume down a little
+    - volume down slightly
+    - turn it down slightly
+    - turn it down a bit
+  - trigger: conversation
+    id: down_20
+    command:
+    - turn it down a lot
+    - turn the volume down a lot
+    - much quieter
+    - way quieter
+    - turn it way down
+    - volume down a lot
+    - a lot quieter
+    - way softer
+  - trigger: conversation
+    id: mute
+    command:
+    - mute
+    - mute the volume
+    - mute volume
+    - volume mute
+    - silence
+    - mute speaker
+    - mute this device
+  - trigger: conversation
+    id: unmute
+    command:
+    - unmute
+    - unmute the volume
+    - unmute volume
+    - restore volume
+    - unmute speaker
+    - unmute this device
+  - trigger: conversation
+    id: max
+    command:
+    - max volume
+    - full volume
+    - volume max
+    - volume full
+    - maximum volume
+    - turn volume to max
+    - set volume to max
+  - trigger: conversation
+    id: up_bedroom
+    command:
+    - turn up bedroom echo
+    - turn up the bedroom echo
+    - bedroom echo volume up
+    - bedroom echo louder
+    - turn the volume up on bedroom echo
+    - turn up volume in the bedroom
+  - trigger: conversation
+    id: down_bedroom
+    command:
+    - turn down bedroom echo
+    - turn down the bedroom echo
+    - bedroom echo volume down
+    - bedroom echo quieter
+    - turn the volume down on bedroom echo
+    - turn down volume in the bedroom
+  - trigger: conversation
+    id: up_living
+    command:
+    - turn up living room echo
+    - turn up the living room echo
+    - living room echo volume up
+    - living room echo louder
+    - turn the volume up on living room echo
+    - turn up volume in the living room
+  - trigger: conversation
+    id: down_living
+    command:
+    - turn down living room echo
+    - turn down the living room echo
+    - living room echo volume down
+    - living room echo quieter
+    - turn the volume down on living room echo
+    - turn down volume in the living room
+  actions:
+  - action: number.set_value
+    target:
+      entity_id: '{{ target_entity }}'
+    data:
+      value: '{{ new_vol }}'
+  - set_conversation_response: '{% if trigger.id == ''mute'' %}Muted.{% else %}Volume
+      set to {{ new_vol }} percent.{% endif %}'
+  mode: single
+  variables:
+    target_entity: '{% if trigger.id in [''up_bedroom'',''down_bedroom''] %}number.bedroom_echo_volume{%
+      elif trigger.id in [''up_living'',''down_living''] %}number.living_room_echo_volume{%
+      elif trigger.device_id == ''3d9d5e6ced053104ef5688bb49349b3d'' %}number.living_room_echo_volume{%
+      else %}number.bedroom_echo_volume{% endif %}'
+    cur_vol: '{{ states(target_entity) | float(50) }}'
+    new_vol: '{% if trigger.id == ''mute'' %}0{% elif trigger.id == ''unmute'' %}{{
+      50 if cur_vol == 0 else cur_vol | round(0) | int }}{% elif trigger.id == ''max''
+      %}100{% elif trigger.id in [''up_10'',''up_bedroom'',''up_living''] %}{{ [cur_vol
+      + 10, 100] | min | round(0) | int }}{% elif trigger.id == ''up_5'' %}{{ [cur_vol
+      + 5, 100] | min | round(0) | int }}{% elif trigger.id == ''up_20'' %}{{ [cur_vol
+      + 20, 100] | min | round(0) | int }}{% elif trigger.id in [''down_10'',''down_bedroom'',''down_living'']
+      %}{{ [cur_vol - 10, 0] | max | round(0) | int }}{% elif trigger.id == ''down_5''
+      %}{{ [cur_vol - 5, 0] | max | round(0) | int }}{% elif trigger.id == ''down_20''
+      %}{{ [cur_vol - 20, 0] | max | round(0) | int }}{% else %}{{ cur_vol | round(0)
+      | int }}{% endif %}'
+- id: volume_all_devices_by_voice
+  alias: Volume Control All Devices by Voice
+  description: Adjusts real hardware volume on both Bedroom Echo and Living Room Echo.
+  triggers:
+  - trigger: conversation
+    id: all_up
+    command:
+    - turn the volume up on all devices
+    - turn up the volume on all devices
+    - turn up the volume everywhere
+    - turn the volume up everywhere
+    - turn all devices up
+    - all speakers louder
+    - volume up everywhere
+    - volume up on all devices
+    - make all devices louder
+    - louder everywhere
+  - trigger: conversation
+    id: all_down
+    command:
+    - turn the volume down on all devices
+    - turn down the volume on all devices
+    - turn down the volume everywhere
+    - turn the volume down everywhere
+    - turn all devices down
+    - all speakers quieter
+    - volume down everywhere
+    - volume down on all devices
+    - make all devices quieter
+    - quieter everywhere
+  - trigger: conversation
+    id: all_mute
+    command:
+    - mute all devices
+    - mute everywhere
+    - mute all speakers
+    - mute both devices
+  - trigger: conversation
+    id: all_unmute
+    command:
+    - unmute all devices
+    - unmute everywhere
+    - unmute all speakers
+    - unmute both devices
+  - trigger: conversation
+    id: all_max
+    command:
+    - max volume everywhere
+    - max volume on all devices
+    - full volume everywhere
+    - full volume on all devices
+  - trigger: conversation
+    id: all_set
+    command:
+    - set volume to {level} on all devices
+    - turn volume to {level} on all devices
+    - turn the volume to {level} on all devices
+    - set the volume to {level} on all devices
+    - set all devices volume to {level}
+    - set all speakers volume to {level}
+    - set volume everywhere to {level}
+    - set volume to {level} percent on all devices
+    - set all devices to {level} percent
+    - turn all devices to {level}
+    - turn all devices to {level} percent
+  actions:
+  - if:
+    - condition: template
+      value_template: '{{ has_value(''number.bedroom_echo_volume'') }}'
+    then:
+    - action: number.set_value
+      target:
+        entity_id: number.bedroom_echo_volume
+      data:
+        value: '{{ b_new }}'
+  - if:
+    - condition: template
+      value_template: '{{ has_value(''number.living_room_echo_volume'') }}'
+    then:
+    - action: number.set_value
+      target:
+        entity_id: number.living_room_echo_volume
+      data:
+        value: '{{ l_new }}'
+  - set_conversation_response: '{% if trigger.id == ''all_mute'' %}Muted all devices.{%
+      elif trigger.id == ''all_set'' %}Volume set to {{ parsed_level }} percent on
+      all devices.{% elif trigger.id == ''all_max'' %}Volume set to 100 percent on
+      all devices.{% elif trigger.id == ''all_up'' %}Turned the volume up on all devices.{%
+      elif trigger.id == ''all_down'' %}Turned the volume down on all devices.{% else
+      %}Unmuted all devices.{% endif %}'
+  mode: single
+  variables:
+    parsed_level: '{% set raw = (trigger.slots.level | default('''')) | string | lower
+      | replace(''%'','''') | replace(''percent'','''') | trim %}{% set words = {''zero'':0,''one'':1,''two'':2,''three'':3,''four'':4,''five'':5,''six'':6,''seven'':7,''eight'':8,''nine'':9,''ten'':10,''twenty'':20,''thirty'':30,''forty'':40,''fifty'':50,''sixty'':60,''seventy'':70,''eighty'':80,''ninety'':90,''hundred'':100}
+      %}{% set n = words[raw] if raw in words else (raw | float(-1)) %}{% if n < 0
+      %}50{% elif n <= 10 and ''percent'' not in (trigger.sentence | lower) and ''%''
+      not in (trigger.sentence | lower) %}{{ (n * 10) | round(0) | int }}{% else %}{{
+      [[n, 0] | max, 100] | min | round(0) | int }}{% endif %}'
+    b_cur: '{{ states(''number.bedroom_echo_volume'') | float(50) }}'
+    l_cur: '{{ states(''number.living_room_echo_volume'') | float(50) }}'
+    b_new: '{% if trigger.id == ''all_mute'' %}0{% elif trigger.id == ''all_unmute''
+      %}{{ 50 if b_cur == 0 else b_cur | round(0) | int }}{% elif trigger.id == ''all_max''
+      %}100{% elif trigger.id == ''all_up'' %}{{ [b_cur + 10, 100] | min | round(0)
+      | int }}{% elif trigger.id == ''all_down'' %}{{ [b_cur - 10, 0] | max | round(0)
+      | int }}{% else %}{{ parsed_level }}{% endif %}'
+    l_new: '{% if trigger.id == ''all_mute'' %}0{% elif trigger.id == ''all_unmute''
+      %}{{ 50 if l_cur == 0 else l_cur | round(0) | int }}{% elif trigger.id == ''all_max''
+      %}100{% elif trigger.id == ''all_up'' %}{{ [l_cur + 10, 100] | min | round(0)
+      | int }}{% elif trigger.id == ''all_down'' %}{{ [l_cur - 10, 0] | max | round(0)
+      | int }}{% else %}{{ parsed_level }}{% endif %}'
+- id: volume_set_exact_by_voice
+  alias: Set Exact Volume by Voice
+  description: Sets real hardware volume (0-10 scale or 0-100%) on the speaking Echo
+    or a named Echo.
+  triggers:
+  - trigger: conversation
+    id: active
+    command:
+    - turn the volume to {level}
+    - turn volume to {level}
+    - set the volume to {level}
+    - set volume to {level}
+    - volume {level}
+    - volume to {level}
+    - make the volume {level}
+    - change the volume to {level}
+    - change volume to {level}
+    - turn the volume to {level} percent
+    - turn volume to {level} percent
+    - set the volume to {level} percent
+    - set volume to {level} percent
+    - volume {level} percent
+    - volume to {level} percent
+    - make the volume {level} percent
+  - trigger: conversation
+    id: bedroom
+    command:
+    - set bedroom echo volume to {level}
+    - set bedroom volume to {level}
+    - turn bedroom echo volume to {level}
+    - turn bedroom volume to {level}
+    - set bedroom echo to {level}
+    - set bedroom echo volume to {level} percent
+    - set bedroom volume to {level} percent
+    - set bedroom echo to {level} percent
+  - trigger: conversation
+    id: living
+    command:
+    - set living room echo volume to {level}
+    - set living room volume to {level}
+    - turn living room echo volume to {level}
+    - turn living room volume to {level}
+    - set living room echo to {level}
+    - set living room echo volume to {level} percent
+    - set living room volume to {level} percent
+    - set living room echo to {level} percent
+  actions:
+  - action: number.set_value
+    target:
+      entity_id: '{{ target_entity }}'
+    data:
+      value: '{{ new_vol }}'
+  - set_conversation_response: Volume set to {{ new_vol }} percent.
+  mode: single
+  variables:
+    target_entity: '{% if trigger.id == ''bedroom'' %}number.bedroom_echo_volume{%
+      elif trigger.id == ''living'' %}number.living_room_echo_volume{% elif trigger.device_id
+      == ''3d9d5e6ced053104ef5688bb49349b3d'' %}number.living_room_echo_volume{% else
+      %}number.bedroom_echo_volume{% endif %}'
+    new_vol: '{% set raw = (trigger.slots.level | default('''')) | string | lower
+      | replace(''%'','''') | replace(''percent'','''') | trim %}{% set words = {''zero'':0,''one'':1,''two'':2,''three'':3,''four'':4,''five'':5,''six'':6,''seven'':7,''eight'':8,''nine'':9,''ten'':10,''twenty'':20,''thirty'':30,''forty'':40,''fifty'':50,''sixty'':60,''seventy'':70,''eighty'':80,''ninety'':90,''hundred'':100}
+      %}{% set n = words[raw] if raw in words else (raw | float(-1)) %}{% if n < 0
+      %}{{ states(target_entity) | float(50) | round(0) | int }}{% elif n <= 10 and
+      ''percent'' not in (trigger.sentence | lower) and ''%'' not in (trigger.sentence
+      | lower) %}{{ (n * 10) | round(0) | int }}{% else %}{{ [[n, 0] | max, 100] |
+      min | round(0) | int }}{% endif %}'

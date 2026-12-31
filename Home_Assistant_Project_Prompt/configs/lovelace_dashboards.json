@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "lovelace_dashboards",
+  "data": {
+    "items": [
+      {
+        "id": "map",
+        "icon": "mdi:map",
+        "title": "Map",
+        "url_path": "map",
+        "require_admin": false,
+        "show_in_sidebar": true,
+        "mode": "storage"
+      },
+      {
+        "id": "echo_show_8",
+        "url_path": "echo-show-8",
+        "title": "Echo Show 8",
+        "icon": "mdi:tablet-dashboard",
+        "show_in_sidebar": true,
+        "require_admin": false,
+        "mode": "storage"
+      },
+      {
+        "id": "bedroom_echo",
+        "url_path": "bedroom-echo",
+        "title": "Bedroom Echo",
+        "icon": "mdi:tablet-dashboard",
+        "show_in_sidebar": true,
+        "require_admin": false,
+        "mode": "storage"
+      },
+      {
+        "id": "photo_frame_lounge",
+        "url_path": "photo-frame-lounge",
+        "title": "Photo-Frame Lounge",
+        "icon": "mdi:image-frame",
+        "show_in_sidebar": true,
+        "require_admin": false,
+        "mode": "storage"
+      },
+      {
+        "id": "bedroom_pixel",
+        "icon": "mdi:cat",
+        "title": "Bedroom Pixel",
+        "url_path": "bedroom-pixel",
+        "show_in_sidebar": true,
+        "require_admin": false,
+        "mode": "storage"
+      }
+    ]
+  }
+}

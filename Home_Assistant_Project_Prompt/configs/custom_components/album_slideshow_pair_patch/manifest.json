@@ -1,0 +1,9 @@
+{
+  "domain": "album_slideshow_pair_patch",
+  "name": "Album Slideshow Pair Blur Patch",
+  "after_dependencies": ["album_slideshow"],
+  "codeowners": [],
+  "documentation": "https://www.home-assistant.io/",
+  "iot_class": "local_push",
+  "version": "1.0.0"
+}

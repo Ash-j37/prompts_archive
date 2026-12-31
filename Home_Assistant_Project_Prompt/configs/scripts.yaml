@@ -1,0 +1,499 @@
+pomodoro_cycle:
+  alias: Pomodoro Cycle
+  description: Runs a two-interval Focus + Break timer cycle on Living Room Echo for
+    a custom number of rounds.
+  mode: restart
+  fields:
+    focus_minutes:
+      description: Focus interval in minutes
+      default: 25
+    break_minutes:
+      description: Break interval in minutes
+      default: 5
+    rounds:
+      description: Number of Pomodoro rounds
+      default: 1
+  sequence:
+  - variables:
+      f_min: '{{ focus_minutes | int(25) }}'
+      b_min: '{{ break_minutes | int(5) }}'
+      total_rounds: '{{ [rounds | int(1), 1] | max }}'
+  - repeat:
+      count: '{{ total_rounds }}'
+      sequence:
+      - variables:
+          r_num: '{{ repeat.index }}'
+          focus_label: '{{ ''Focus '' ~ repeat.index ~ ''/'' ~ total_rounds if total_rounds
+            > 1 else ''Focus'' }}'
+          break_label: '{{ ''Break '' ~ repeat.index ~ ''/'' ~ total_rounds if total_rounds
+            > 1 else ''Break'' }}'
+      - action: timer_list.create_timer
+        target:
+          entity_id: timer_list.living_room_echo_timers
+        data:
+          name: '{{ focus_label }}'
+          duration: '{{ f_min * 60 }}'
+      - choose:
+        - conditions: '{{ r_num > 1 }}'
+          sequence:
+          - action: assist_satellite.announce
+            target:
+              entity_id: assist_satellite.living_room_echo_assist_satellite
+            data:
+              message: Starting round {{ r_num }} of {{ total_rounds }}. Focus for
+                {{ f_min }} minutes.
+            continue_on_error: true
+      - delay:
+          seconds: '{{ f_min * 60 }}'
+      - action: timer_list.create_timer
+        target:
+          entity_id: timer_list.living_room_echo_timers
+        data:
+          name: '{{ break_label }}'
+          duration: '{{ b_min * 60 }}'
+      - action: assist_satellite.announce
+        target:
+          entity_id: assist_satellite.living_room_echo_assist_satellite
+        data:
+          message: Focus complete. Starting your {{ b_min }} minute break.
+        continue_on_error: true
+      - delay:
+          seconds: '{{ b_min * 60 }}'
+  - action: assist_satellite.announce
+    target:
+      entity_id: assist_satellite.living_room_echo_assist_satellite
+    data:
+      message: '{% if total_rounds > 1 %}All {{ total_rounds }} Pomodoro rounds complete.
+        Great work!{% else %}Break is over. Say start a pomodoro when you are ready
+        for another round.{% endif %}'
+    continue_on_error: true
+play_spotify_async:
+  alias: Play Spotify Async
+  description: Resumes playback on Living Room Echo, or starts a random Spotify playlist
+    from Music Assistant without blocking Assist.
+  mode: restart
+  sequence:
+  - action: media_player.media_play
+    target:
+      entity_id: media_player.living_room_echo
+    continue_on_error: true
+  - choose:
+    - conditions: '{{ not is_state(''media_player.living_room_echo'', ''playing'')
+        }}'
+      sequence:
+      - action: music_assistant.get_library
+        data:
+          config_entry_id: 01MAQ213WGMR2AH8QB455W8D79
+          media_type: playlist
+          limit: 1
+          order_by: random
+        response_variable: ma_playlists
+        continue_on_error: true
+      - variables:
+          pl_items: '{{ ma_playlists.get(''items'', []) if ma_playlists is defined
+            else [] }}'
+      - choose:
+        - conditions: '{{ pl_items | count > 0 }}'
+          sequence:
+          - action: music_assistant.play_media
+            target:
+              entity_id: media_player.living_room_echo
+            data:
+              media_id: '{{ pl_items[0].uri }}'
+              enqueue: replace
+            continue_on_error: true
+        default:
+        - action: music_assistant.get_library
+          data:
+            config_entry_id: 01MAQ213WGMR2AH8QB455W8D79
+            media_type: album
+            limit: 1
+            order_by: random
+          response_variable: ma_albums
+          continue_on_error: true
+        - variables:
+            al_items: '{{ ma_albums.get(''items'', []) if ma_albums is defined else
+              [] }}'
+        - choose:
+          - conditions: '{{ al_items | count > 0 }}'
+            sequence:
+            - action: music_assistant.play_media
+              target:
+                entity_id: media_player.living_room_echo
+              data:
+                media_id: '{{ al_items[0].uri }}'
+                enqueue: replace
+              continue_on_error: true
+play_spotify_query_async:
+  alias: Play Spotify Query Async
+  description: Searches and plays a specific playlist, artist, album, or genre on
+    Living Room Echo via Music Assistant without blocking Assist.
+  mode: restart
+  fields:
+    query:
+      description: Search phrase or playlist name
+      example: Christmas music
+  sequence:
+  - variables:
+      clean_query: '{{ (query | default('''') | string) | regex_replace(''(?i)\b(the|a|some|playlist|playlists|song|songs|music|on|or|spotify|please)\b'',
+        '' '') | regex_replace(''\s+'', '' '') | trim }}'
+  - action: music_assistant.play_media
+    target:
+      entity_id: media_player.living_room_echo
+    data:
+      media_id: '{{ clean_query if clean_query else query }}'
+      media_type: playlist
+      enqueue: replace
+    continue_on_error: true
+play_random_ambient_nature:
+  alias: Play Random Ambient Nature Sound
+  icon: mdi:waves
+  mode: restart
+  description: Picks a random nature sound stream for Bedroom Echo with clean Now
+    Playing metadata.
+  fields:
+    category:
+      name: Category
+      description: 'Optional category filter: thunder, rain, fire, beach, forest,
+        water, night, or random'
+      required: false
+  variables:
+    tracks:
+    - title: Thunderstorm on the Beach
+      artist: Ambient Nature
+      cats:
+      - thunder
+      - rain
+      - beach
+      - water
+      url: library://track/1366
+      type: music
+      thumb: https://images.pexels.com/photos/32835257/pexels-photo-32835257.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Crackling Campfire
+      artist: Ambient Nature
+      cats:
+      - fire
+      - night
+      url: library://track/1360
+      type: music
+      thumb: https://images.pexels.com/photos/29536720/pexels-photo-29536720.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Blazing Fireplace
+      artist: Ambient Nature
+      cats:
+      - fire
+      url: library://track/1359
+      type: music
+      thumb: https://images.pexels.com/photos/20235001/pexels-photo-20235001.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Sunset Beach Waves
+      artist: Ambient Nature
+      cats:
+      - beach
+      - water
+      url: library://track/1365
+      type: music
+      thumb: https://images.pexels.com/photos/5007016/pexels-photo-5007016.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Rainforest Storm
+      artist: Ambient Nature
+      cats:
+      - forest
+      - rain
+      - thunder
+      - water
+      url: library://track/1364
+      type: music
+      thumb: https://images.pexels.com/photos/9456595/pexels-photo-9456595.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Daytime Rainforest
+      artist: Ambient Nature
+      cats:
+      - forest
+      - water
+      url: library://track/1361
+      type: music
+      thumb: https://images.pexels.com/photos/4090081/pexels-photo-4090081.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Mountain Stream
+      artist: Ambient Nature
+      cats:
+      - water
+      - forest
+      url: library://track/1362
+      type: music
+      thumb: https://images.pexels.com/photos/355321/pexels-photo-355321.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Rain on a Tent
+      artist: Ambient Nature
+      cats:
+      - rain
+      url: library://track/1363
+      type: music
+      thumb: https://images.pexels.com/photos/15331106/pexels-photo-15331106.jpeg?auto=compress&cs=tinysrgb&w=600
+    cat: '{{ category | default(''random'') | lower }}'
+    current_url: '{{ state_attr(''media_player.bedroom_echo'', ''media_content_id'')
+      | default('''') }}'
+    cat_tracks: '{% if cat in ["thunder","rain","fire","beach","forest","water","night"]
+      %}{{ tracks | selectattr(''cats'', ''contains'', cat) | list }}{% else %}{{
+      tracks }}{% endif %}'
+    pool: '{{ cat_tracks | rejectattr(''url'', ''eq'', current_url) | list }}'
+    chosen: '{{ (pool if (pool | length > 0) else cat_tracks) | random }}'
+  sequence:
+  - action: music_assistant.play_media
+    target:
+      entity_id: media_player.bedroom_echo
+    data:
+      media_id: '{{ chosen.url }}'
+      media_type: track
+      enqueue: replace
+      radio_mode: false
+  - action: media_player.repeat_set
+    target:
+      entity_id: media_player.bedroom_echo
+    data:
+      repeat: one
+toggle_all_house_lights:
+  alias: Toggle All House Lights
+  icon: mdi:lightbulb-group
+  mode: single
+  description: Toggles all online Living Room smart lights and Fairy Lights without
+    affecting Echo screens.
+  sequence:
+  - variables:
+      all_members:
+      - light.living_room_left_tree_light_hi
+      - light.living_room_left_tree_light_mid
+      - light.living_room_left_tree_light_low
+      - light.right_tree_light_hi
+      - light.right_tree_light_mid
+      - light.right_tree_light_low
+      - light.tv_lights
+      online_lights: >
+        {% set ns = namespace(items=[]) %}
+        {% for eid in all_members %}
+          {% set st = states(eid) %}
+          {% set slug = eid.split('.')[1] %}
+          {% set status_st = states('sensor.' ~ slug ~ '_status') | lower %}
+          {% if st not in ['unavailable', 'unknown'] and status_st not in ['offline', 'unavailable', 'unknown'] %}
+            {% set ns.items = ns.items + [eid] %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.items }}
+      any_light_on: >
+        {{ expand(online_lights) | selectattr('state', 'eq', 'on') | list | count > 0 }}
+      fairy_on: '{{ is_state("switch.living_room_dining_room_lights", "on") }}'
+      music_on: '{{ is_state("input_boolean.living_room_music_mode", "on") }}'
+      should_turn_off: '{{ any_light_on or fairy_on or music_on }}'
+  - if:
+    - condition: template
+      value_template: '{{ should_turn_off }}'
+    then:
+    - if:
+      - condition: template
+        value_template: '{{ music_on }}'
+      then:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.living_room_music_mode
+        continue_on_error: true
+    - if:
+      - condition: template
+        value_template: '{{ online_lights | count > 0 }}'
+      then:
+      - action: light.turn_off
+        target:
+          entity_id: '{{ online_lights }}'
+        continue_on_error: true
+    - action: switch.turn_off
+      target:
+        entity_id: switch.living_room_dining_room_lights
+      continue_on_error: true
+    else:
+    - if:
+      - condition: template
+        value_template: '{{ online_lights | count > 0 }}'
+      then:
+      - action: light.turn_on
+        target:
+          entity_id: '{{ online_lights }}'
+        continue_on_error: true
+    - action: switch.turn_on
+      target:
+        entity_id: switch.living_room_dining_room_lights
+      continue_on_error: true
+play_random_meditation:
+  alias: Play Random Meditation
+  icon: mdi:meditation
+  mode: restart
+  description: Picks a calm guided meditation or timed singing-bowl breathing chime
+    track for Bedroom Echo with clean Now Playing metadata.
+  fields:
+    category:
+      name: Category
+      description: 'Optional category filter: box, sleep, relax, body_scan, breathing,
+        anxiety, focus, or random'
+      required: false
+  variables:
+    tracks:
+    - title: Box Breathing 4-4-4-4 (5.5m)
+      artist: Singing Bowl Chimes
+      cats:
+      - box
+      - breathing
+      - relax
+      - focus
+      url: library://track/1342
+      type: music
+      thumb: https://images.pexels.com/photos/355863/pexels-photo-355863.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: 4-7-8 Sleep Breathing (5.2m)
+      artist: Singing Bowl Chimes
+      cats:
+      - sleep
+      - breathing
+      - relax
+      - anxiety
+      url: library://track/1344
+      type: music
+      thumb: https://images.pexels.com/photos/813269/pexels-photo-813269.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Breathing Meditation (5m)
+      artist: UCLA Mindful
+      cats:
+      - breathing
+      - relax
+      - focus
+      url: library://track/1352
+      type: music
+      thumb: https://images.pexels.com/photos/3822583/pexels-photo-3822583.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Body Scan for Sleep (13m)
+      artist: UCLA Mindful
+      cats:
+      - sleep
+      - body_scan
+      - relax
+      url: library://track/1351
+      type: music
+      thumb: https://images.pexels.com/photos/15204389/pexels-photo-15204389.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Short Body Scan (3m)
+      artist: UCLA Mindful
+      cats:
+      - body_scan
+      - relax
+      url: library://track/1349
+      type: music
+      thumb: https://images.pexels.com/photos/235990/pexels-photo-235990.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Breath, Sound, Body (12m)
+      artist: UCLA Mindful
+      cats:
+      - breathing
+      - relax
+      - focus
+      url: library://track/1353
+      type: music
+      thumb: https://images.pexels.com/photos/32308449/pexels-photo-32308449.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Complete Meditation (19m)
+      artist: UCLA Mindful
+      cats:
+      - focus
+      - relax
+      - breathing
+      url: library://track/1345
+      type: music
+      thumb: https://images.pexels.com/photos/32104069/pexels-photo-32104069.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Loving Kindness (9m)
+      artist: UCLA Mindful
+      cats:
+      - relax
+      - anxiety
+      url: library://track/1350
+      type: music
+      thumb: https://images.pexels.com/photos/3822622/pexels-photo-3822622.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Working with Difficulties (7m)
+      artist: UCLA Mindful
+      cats:
+      - anxiety
+      - relax
+      url: library://track/1346
+      type: music
+      thumb: https://images.pexels.com/photos/289586/pexels-photo-289586.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Body & Sound (3m)
+      artist: UCLA Mindful
+      cats:
+      - focus
+      - body_scan
+      - relax
+      url: library://track/1354
+      type: music
+      thumb: https://images.pexels.com/photos/19096644/pexels-photo-19096644.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Health Body Scan (14m)
+      artist: UCLA Mindful
+      cats:
+      - body_scan
+      - sleep
+      - relax
+      url: library://track/1356
+      type: music
+      thumb: https://images.pexels.com/photos/29342747/pexels-photo-29342747.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Loving Kindness (11m)
+      artist: UCLA Mindful
+      cats:
+      - relax
+      - anxiety
+      - sleep
+      url: library://track/1357
+      type: music
+      thumb: https://images.pexels.com/photos/3822621/pexels-photo-3822621.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Difficulties & Calm (8m)
+      artist: UCLA Mindful
+      cats:
+      - anxiety
+      - relax
+      url: library://track/1347
+      type: music
+      thumb: https://images.pexels.com/photos/30519147/pexels-photo-30519147.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Tibetan Singing Bowls (8m)
+      artist: UCLA Mindful
+      cats:
+      - relax
+      - sleep
+      - focus
+      - box
+      url: library://track/1348
+      type: music
+      thumb: https://images.pexels.com/photos/7303271/pexels-photo-7303271.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Guided Resonant Breathing
+      artist: Resonant Breathing
+      cats:
+      - breathing
+      - box
+      - relax
+      - sleep
+      url: library://track/1355
+      type: music
+      thumb: https://images.pexels.com/photos/11180716/pexels-photo-11180716.jpeg?auto=compress&cs=tinysrgb&w=600
+    - title: Resonant Breathing Tones (20m)
+      artist: Resonant Breathing
+      cats:
+      - breathing
+      - box
+      - sleep
+      - relax
+      url: library://track/1358
+      type: music
+      thumb: https://images.pexels.com/photos/6013474/pexels-photo-6013474.jpeg?auto=compress&cs=tinysrgb&w=600
+    cat: '{{ category | default(''random'') | lower }}'
+    current_url: '{{ state_attr(''media_player.bedroom_echo'', ''media_content_id'')
+      | default('''') }}'
+    cat_tracks: '{% if cat in ["box","sleep","relax","body_scan","breathing","anxiety","focus"]
+      %}{{ tracks | selectattr(''cats'', ''contains'', cat) | list }}{% else %}{{
+      tracks }}{% endif %}'
+    pool: '{{ cat_tracks | rejectattr(''url'', ''eq'', current_url) | list }}'
+    chosen: '{{ (pool if (pool | length > 0) else cat_tracks) | random }}'
+  sequence:
+  - action: music_assistant.play_media
+    target:
+      entity_id: media_player.bedroom_echo
+    data:
+      media_id: '{{ chosen.url }}'
+      media_type: track
+      enqueue: replace
+      radio_mode: false
+  - action: media_player.repeat_set
+    target:
+      entity_id: media_player.bedroom_echo
+    data:
+      repeat: 'off'

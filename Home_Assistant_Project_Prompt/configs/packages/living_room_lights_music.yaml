@@ -1,0 +1,55 @@
+light:
+  - platform: group
+    name: Living Room Left
+    entities:
+      - light.living_room_left_tree_light_hi
+      - light.living_room_left_tree_light_mid
+      - light.living_room_left_tree_light_low
+  - platform: group
+    name: Living Room Right
+    entities:
+      - light.right_tree_light_hi
+      - light.right_tree_light_mid
+      - light.right_tree_light_low
+  - platform: group
+    name: Living Room All Lights
+    entities:
+      - light.living_room_left_tree_light_hi
+      - light.living_room_left_tree_light_mid
+      - light.living_room_left_tree_light_low
+      - light.right_tree_light_hi
+      - light.right_tree_light_mid
+      - light.right_tree_light_low
+      - light.tv_lights
+
+input_boolean:
+  living_room_music_mode:
+    name: Living Room Music Mode
+    icon: mdi:music
+
+input_select:
+  living_room_music_style:
+    name: Living Room Music Style
+    options:
+      - Chill
+      - Party
+    initial: Party
+    icon: mdi:equalizer
+
+input_number:
+  living_room_music_min_brightness:
+    name: Music Min Brightness
+    min: 15
+    max: 80
+    step: 5
+    initial: 35
+    unit_of_measurement: "%"
+    icon: mdi:brightness-4
+  living_room_music_max_brightness:
+    name: Music Max Brightness
+    min: 40
+    max: 100
+    step: 5
+    initial: 90
+    unit_of_measurement: "%"
+    icon: mdi:brightness-7

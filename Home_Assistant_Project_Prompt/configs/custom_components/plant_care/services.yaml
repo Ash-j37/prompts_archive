@@ -1,0 +1,105 @@
+mark_watered:
+  name: Mark Plant Watered
+  description: Mark one plant (or all due/overdue plants) as watered today.
+  fields:
+    plant_id:
+      name: Plant ID
+      description: Plant ID to mark watered, or "all_due" to water every due/overdue plant.
+      required: false
+      selector:
+        text:
+
+mark_fed:
+  name: Mark Plant Fed
+  description: Mark one plant (or all due/overdue plants) as fed today.
+  fields:
+    plant_id:
+      name: Plant ID
+      description: Plant ID to mark fed, or "all_due" to feed every due/overdue plant.
+      required: false
+      selector:
+        text:
+
+upsert_plant:
+  name: Add or Update Plant
+  description: Add a new plant or update an existing plant and its custom intervals.
+  fields:
+    id:
+      name: Plant ID
+      required: false
+      selector:
+        text:
+    name:
+      name: Name
+      required: true
+      selector:
+        text:
+    location:
+      name: Location
+      required: false
+      selector:
+        text:
+    notes:
+      name: Notes
+      required: false
+      selector:
+        text:
+    water_interval_days:
+      name: Water Interval (Days)
+      description: Leave empty or null to inherit the global default.
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 180
+    feed_interval_days:
+      name: Feed Interval (Days)
+      description: Leave empty or null to inherit the global default.
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 365
+    last_watered:
+      name: Last Watered Date (YYYY-MM-DD)
+      required: false
+      selector:
+        text:
+    last_fed:
+      name: Last Fed Date (YYYY-MM-DD)
+      required: false
+      selector:
+        text:
+
+delete_plant:
+  name: Delete Plant
+  description: Remove a plant from the care tracker.
+  fields:
+    plant_id:
+      name: Plant ID
+      required: true
+      selector:
+        text:
+
+set_defaults:
+  name: Set Global Defaults
+  description: Update the global safe-minimum watering and feeding intervals (in days).
+  fields:
+    water_days:
+      name: Default Water Interval (Days)
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 180
+    feed_days:
+      name: Default Feed Interval (Days)
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 365
+
+clear_alert:
+  name: Clear Persistent Alert
+  description: Clear the persistent screen-edge flash until the next care day or new overdue item.

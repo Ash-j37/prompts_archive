@@ -1,0 +1,8 @@
+{
+  "domain": "plant_care",
+  "name": "Plant Care Reminders",
+  "codeowners": [],
+  "documentation": "https://www.home-assistant.io/",
+  "iot_class": "local_polling",
+  "version": "1.0.0"
+}

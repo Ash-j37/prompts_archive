@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "lovelace_resources",
+  "data": {
+    "items": [
+      {
+        "id": "a9d9bddaf25c4376b3da2076d0f4bae4",
+        "url": "/album_slideshow_static/album-slideshow-card.js?v=1.20.0",
+        "type": "module"
+      },
+      {
+        "id": "cd8d27b31926420cbd81357cbdfb7d67",
+        "url": "/local/community/mass-player-card/mass-player-card.js?v=1043277514-v2.9.7",
+        "type": "module"
+      },
+      {
+        "id": "2adc2219b83442c6bf87017c946f73b1",
+        "url": "/local/community/ha-ani-weather-card/animated-weather-card.js?v=1422093813-v1.7.0",
+        "type": "module"
+      },
+      {
+        "id": "ec4bbfd7c523bea673a5ee7b1d2b98f0",
+        "url": "/local/photo-frame-lounge-card.js?v=2.9.7",
+        "type": "module"
+      },
+      {
+        "id": "bedroom_pixel_card_js",
+        "type": "module",
+        "url": "/local/bedroom-pixel-card.js?v=2.7.3"
+      }
+    ]
+  }
+}
